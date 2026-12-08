@@ -154,7 +154,8 @@ class Hydra:
             rows = [{"src": ids[s], "dst": ids[d], "edge": ids[k]}
                     for (s, d, typ), k in zip(edges, edgekeys) if typ == rel]
             self.batch("UNWIND $rows AS row MATCH (s {id: row.src}), (d {id: row.dst}) "
-                       "MERGE (s)-[r:" + rel + " {id: row.edge}]->(d)", rows)
+                       "MERGE (s)-[r:" + rel + " {id: row.edge}]->(d) "
+                       "SET r.relationship_id = row.edge", rows)
         self.query("MATCH (b {id: $id}) SET b.complete = true, b.height = $height, "
                    "b.parent_hash = $parent",
                    {"id": ids[bk], "height": int(block["number"], 16), "parent": block["parentHash"]})
