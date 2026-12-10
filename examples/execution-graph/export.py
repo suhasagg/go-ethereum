@@ -145,15 +145,17 @@ class Hydra:
         edgekeys = ["edge:" + json.dumps(e, separators=(",", ":")) for e in edges]
         ids = state.allocate(sorted(nodes) + edgekeys)
         # Hide an incomplete block from readers that follow the documented marker.
-        self.query("MERGE (b {id: $id})", {"id": ids[bk]})
-        self.query("MATCH (b {id: $id}) SET b.complete = false", {"id": ids[bk]})
+        self.batch("UNWIND $rows AS row MERGE (n {id: row.vertex}) "
+                   "SET n:ExecutionEntity, n.complete = row.complete",
+                   [{"vertex": ids[bk], "complete": False}])
         self.batch("UNWIND $rows AS row MERGE (n {id: row.vertex}) "
                    "SET n:ExecutionEntity, n.kind = row.kind, n.value = row.value",
                    [{"vertex": ids[k], "kind": v[0], "value": v[1]} for k, v in sorted(nodes.items())])
         for rel in ("CONTAINS", "SENDER", "RECIPIENT"):
             rows = [{"src": ids[s], "dst": ids[d], "edge": ids[k]}
                     for (s, d, typ), k in zip(edges, edgekeys) if typ == rel]
-            self.batch("UNWIND $rows AS row MATCH (s {id: row.src}), (d {id: row.dst}) "
+            self.batch("UNWIND $rows AS row MATCH (s:ExecutionEntity {id: row.src}), "
+                       "(d:ExecutionEntity {id: row.dst}) "
                        "MERGE (s)-[r:" + rel + " {id: row.edge}]->(d) "
                        "SET r.relationship_id = row.edge", rows)
         self.query("MATCH (b {id: $id}) SET b.complete = true, b.height = $height, "
